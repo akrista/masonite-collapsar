@@ -54,7 +54,6 @@ class Resource(ResolvesFields, ForwardsCalls, FillsFields):
 
         data = (
             Collection(paginator.result).map(lambda model: _resolve_fields(model, cls))
-            # .map(cls.fields_to_object)
             .all()
         )
 

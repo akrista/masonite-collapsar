@@ -37,7 +37,6 @@ class Field:
     _sortable: bool = True
     _nullable: bool = False
     _readonly: bool = False
-    _nullable: bool = False
 
     def __init__(
         self,
@@ -201,17 +200,11 @@ class Field:
             "index_name": self.name,
             "name": self.name,
             "field_name": self.__class__.__name__,
-            # "nullable": self._nullable,
-            # 'panel': self.panel,
-            # 'prefixComponent': self.
             "readonly": self.resolve_readonly(),
             "required": self.resolve_required(),
             "sortable": self._sortable,
             "component": self.component,
             "type": self.type,
-            # 'sortableUriKey': self.sortableUriKey(),
-            # 'textAlign': self.textAlign,
-            # 'validationKey': self.validationKey(),
             "computed": callable(self._computed_callback),
             "rules": self._rules,
             "create_rules": self._create_rules,
