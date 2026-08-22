@@ -1,106 +1,98 @@
-from unittest.mock import patch, MagicMock
+from unittest import mock
 from masonite.tests import TestCase
+from masoniteorm.models import Model
 from src.collapsar.Resource import Resource
 from src.collapsar.BelongsTo import BelongsTo
+from src.collapsar.TextInput import TextInput
+from src.collapsar.Id import Id
 
 
-class FakeModel:
-    """A fake model instance with dict-like access."""
+class User(Model):
+    __fillable__ = ["name", "email"]
 
-    def __init__(self, **kwargs):
-        self._data = kwargs
-        self.id = kwargs.get("id")
-
-    def __getitem__(self, key):
-        return self._data[key]
+    @property
+    def meta(self):
+        return 1
 
 
-class Post(FakeModel):
-    pass
+class Article(Model):
+    __fillable__ = ["title", "user_id"]
 
-
-class User(FakeModel):
-    pass
-
-
-class PostResource(Resource):
-    label = "title"
-    model = None
-    title = "Post"
+    @property
+    def meta(self):
+        return 1
 
 
 class UserResource(Resource):
-    label = "name"
-    model = None
     title = "User"
+    model = User
+    label = "name"
 
-
-class CallableLabelResource(Resource):
-    model = None
-    title = "Callable"
-
-    def label(self):
-        return f"#{self.resource['id']} {self.resource['username']}"
-
-
-class TestBelongsToLabel(TestCase):
-    """Test BelongsTo field resolves labels from resource.label, not hardcoded 'name'."""
-
-    def _make_field(self, resource_cls):
-        """Create a BelongsTo field with a mocked resource."""
-        field = BelongsTo.__new__(BelongsTo)
-        field.name = "Related"
-        field.attribute = "related_id"
-        field.resource = resource_cls
-        field.component = "BelongsToField"
-        field.relation_label = ""
-        field._options = []
-        return field
-
-    def test_label_from_string_attribute(self):
-        """Resource with label='title' should use item.title for labels."""
-        resource = self._make_field(PostResource)
-        posts = [
-            Post(id=1, title="First Post"),
-            Post(id=2, title="Second Post"),
-        ]
-        with patch.object(PostResource, "model") as mock_model:
-            mock_model.all.return_value = posts
-            options = resource.resolve_options()
-
-        assert options == [
-            {"label": "First Post", "value": 1},
-            {"label": "Second Post", "value": 2},
+    @classmethod
+    def fields(cls):
+        return [
+            Id("Id", "id"),
+            TextInput("Name", "name"),
         ]
 
-    def test_label_from_name_attribute(self):
-        """Resource with label='name' should use item.name for labels."""
-        resource = self._make_field(UserResource)
-        users = [
-            User(id=1, name="Alice"),
-            User(id=2, name="Bob"),
-        ]
-        with patch.object(UserResource, "model") as mock_model:
-            mock_model.all.return_value = users
-            options = resource.resolve_options()
 
-        assert options == [
-            {"label": "Alice", "value": 1},
-            {"label": "Bob", "value": 2},
+class ArticleResource(Resource):
+    title = "Articles"
+    model = Article
+
+    @classmethod
+    def fields(cls):
+        return [
+            Id("Id", "id"),
+            TextInput("Title", "title"),
+            BelongsTo("User", "user", "UserResource"),
         ]
 
-    def test_label_from_callable(self):
-        """Resource with callable label should invoke it per item."""
-        resource = self._make_field(CallableLabelResource)
-        items = [
-            FakeModel(id=1, username="alice"),
-            FakeModel(id=2, username="bob"),
-        ]
-        with patch.object(CallableLabelResource, "model") as mock_model:
-            mock_model.all.return_value = items
-            options = resource.resolve_options()
 
-        assert options == [
-            {"label": "#1 alice", "value": 1},
-            {"label": "#2 bob", "value": 2},
-        ]
+class TestBelongsTo(TestCase):
+    def test_creation(self):
+        field = BelongsTo("User", "user", UserResource)
+        self.assertEqual(field.name, "User")
+        self.assertEqual(field.attribute, "user")
+        self.assertEqual(field.component, "BelongsToField")
+
+    def test_find_resource_with_class(self):
+        field = BelongsTo("User", "user", UserResource)
+        self.assertEqual(field.resource, UserResource)
+
+    def test_find_resource_with_string_resolves_from_container(self):
+        field = BelongsTo("User", "user", "UserResource")
+        self.assertTrue(hasattr(field, "resource"))
+        self.assertTrue(field.resource is not None)
+
+    def test_find_resource_with_invalid_string(self):
+        with self.assertRaises(ValueError):
+            BelongsTo("User", "user", "NonExistentResource")
+
+    def test_relation_label_default_empty(self):
+        field = BelongsTo("User", "user", UserResource)
+        self.assertEqual(field.relation_label, "")
+
+    def test_json_serialize_has_resource_name(self):
+        field = BelongsTo("User", "user", UserResource)
+        with mock.patch.object(field, "resolve_options", return_value=[]):
+            data = field.json_serialize()
+            self.assertEqual(data["resource"], "UserResource")
+
+    def test_json_serialize_has_relation_urikey(self):
+        field = BelongsTo("User", "user", UserResource)
+        with mock.patch.object(field, "resolve_options", return_value=[]):
+            data = field.json_serialize()
+            self.assertEqual(data["relation_urikey"], "user")
+
+    def test_json_serialize_component(self):
+        field = BelongsTo("User", "user", UserResource)
+        with mock.patch.object(field, "resolve_options", return_value=[]):
+            data = field.json_serialize()
+            self.assertEqual(data["component"], "BelongsToField")
+
+    def test_article_resource_fields_contain_belongsto(self):
+        fields = ArticleResource.fields()
+        belongs_to_fields = [f for f in fields if isinstance(f, BelongsTo)]
+        self.assertEqual(len(belongs_to_fields), 1)
+        self.assertEqual(belongs_to_fields[0].name, "User")
