@@ -33,8 +33,16 @@ class BelongsTo(Field, RelationField):
 
     def resolve_options(self):
         """Set the display callback"""
+        label = self.resource.label
+
+        def _get_label(item):
+            if callable(label):
+                resource_instance = self.resource(item)
+                return resource_instance.resolve_label()
+            return item[label]
+
         return list(
-            map(lambda item: {"label": item.name, "value": item.id}, self.resource.model.all())
+            map(lambda item: {"label": _get_label(item), "value": item.id}, self.resource.model.all())
         )
 
     def get_related_local_key(self, model):
