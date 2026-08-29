@@ -6,6 +6,7 @@ from ..controllers.FieldsController import FieldsController
 from ..controllers.ResourceShowController import ResourceShowController
 from ..controllers.ResourceUpdateController import ResourceUpdateController
 from ..controllers.ResourceDeleteController import ResourceDeleteController
+from ..controllers.BelongsToOptionsController import BelongsToOptionsController
 
 
 ROUTES = [
@@ -14,6 +15,10 @@ ROUTES = [
             Route.post("/@resource", ResourceStoreController.handle),
             Route.get("/@resource", ResourceIndexController.handle),
             Route.get("/@resource/creation-fields", FieldsController.creation),
+            Route.get(
+                "/@resource/options/@field",
+                BelongsToOptionsController.handle,
+            ),
             Route.get("/@resource/@resource_id", ResourceShowController.handle),
             Route.patch("/@resource/@resource_id", ResourceUpdateController.handle),
             Route.delete("/@resource/@resource_id", ResourceDeleteController.handle),

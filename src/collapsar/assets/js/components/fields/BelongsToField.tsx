@@ -8,8 +8,46 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import axios from "axios";
 
 export function BelongsToField(props: any) {
+  const [options, setOptions] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    if (props.renderForDisplay || !props.fieldConfig?.options_url) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const loadOptions = async () => {
+      setLoading(true);
+      setError(false);
+      try {
+        const response = await axios.get(props.fieldConfig.options_url, {
+          params: { search, per_page: 50 },
+          signal: controller.signal,
+        });
+        setOptions(response.data.data);
+      } catch (requestError: any) {
+        if (!axios.isCancel(requestError)) {
+          setError(true);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const timeout = window.setTimeout(loadOptions, 250);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [props.renderForDisplay, props.fieldConfig?.options_url, search]);
+
   const onValueChange = (value: any) => {
     props.onChange(value);
   }
@@ -36,13 +74,25 @@ export function BelongsToField(props: any) {
         <SelectValue placeholder="Select an option" />
       </SelectTrigger>
       <SelectContent>
-        {props.fieldConfig.options.map((option: any, key) => {
+        <div className="p-1">
+          <input
+            className="w-full rounded border px-2 py-1 text-sm"
+            placeholder="Search..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => event.stopPropagation()}
+          />
+        </div>
+        {loading && <SelectLabel>Loading...</SelectLabel>}
+        {error && <SelectLabel>Unable to load options</SelectLabel>}
+        {!loading && !error && options.map((option: any, key) => {
           return (
             <SelectItem key={key} value={option?.value?.toString() || option}>
               {option?.label || option}
             </SelectItem>
           );
         })}
+        {!loading && !error && options.length === 0 && <SelectLabel>No options found</SelectLabel>}
       </SelectContent>
     </Select>
   );

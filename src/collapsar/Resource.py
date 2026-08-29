@@ -7,6 +7,7 @@ from .traits.ResolvesFields import ResolvesFields
 from .traits.ForwardsCalls import ForwardsCalls
 from .traits.FillsFields import FillsFields
 from .CollapsarRequest import CollapsarRequest
+from .traits.RelationField import RelationField
 
 
 class Resource(ResolvesFields, ForwardsCalls, FillsFields):
@@ -33,7 +34,12 @@ class Resource(ResolvesFields, ForwardsCalls, FillsFields):
     @classmethod
     def paginate(cls, collapsar_request: "CollapsarRequest"):
         """Paginate the resource."""
-        search_model = cls.model
+        relations = [
+            field.attribute
+            for field in cls.index_fields()
+            if isinstance(field, RelationField)
+        ]
+        search_model = cls.model.with_(*relations) if relations else cls.model
         search_string = collapsar_request.input('search')
 
         if search_string:
